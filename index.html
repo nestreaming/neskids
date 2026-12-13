@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nestreaming KIDS</title>
+  <link rel="icon" type="image/x-icon" href="https://assets.victormacedo.dev.br/nestreaming/favicon.ico">
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #1a1d24;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #3b82f6;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+      gap: 14px;
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 1.05rem;
+    }
+
+    .badge {
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .player-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 960px;
+      aspect-ratio: 16 / 9;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+    }
+
+    #player {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Camada invisível que impede cliques diretos no iframe de roubar o foco */
+    .focus-guard {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      background: transparent;
+      cursor: default;
+    }
+
+    .controls {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    button {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid #2d323d;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .dica {
+      font-size: 0.88rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span id="status">Carregando playlist...</span>
+    <span class="badge" id="foco-status">Foco: Página</span>
+  </div>
+
+  <div class="player-wrapper">
+    <div id="player"></div>
+    <!-- Remova ou alterne esta div se quiser clicar diretamente no player do YouTube -->
+    <div class="focus-guard" id="focusGuard" title="Camada de proteção de foco ativa"></div>
+  </div>
+
+  <div class="controls">
+    <button id="btnPrev">⏮ Anterior</button>
+    <button class="primary" id="btnPlayPause">⏯ Play / Pause</button>
+    <button id="btnNext">⏭ Próximo</button>
+    <button id="btnMute">🔇 Mudo / Som</button>
+    <button id="btnToggleGuard">🛡 Bloqueio de clique: ON</button>
+  </div>
+
+  <div class="dica">
+    Digite um número (1, 2, 10...) e aguarde 0,6s ou pressione Enter. A camada sobre o vídeo evita que o clique prenda o foco no player.
+  </div>
+
+  <script>
+    const PLAYLIST_ID = "PLbdwy2EEigTZnKKbFpf5Wah2gF6XVRxcu";
+    let player;
+    let bufferNumero = "";
+    let timerBuffer = null;
+    let bloqueioAtivo = true;
+
+    const statusEl = document.getElementById("status");
+    const focoEl = document.getElementById("foco-status");
+    const guardEl = document.getElementById("focusGuard");
+
+    const tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.body.appendChild(tag);
+
+    function atualizarIndicadorFoco() {
+      const ativoNoIframe = document.activeElement && document.activeElement.tagName === "IFRAME";
+      focoEl.textContent = ativoNoIframe ? "Foco: Player (Iframe)" : "Foco: Página";
+    }
+
+    function garantirFocoNaPagina() {
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+      }
+      window.focus();
+      atualizarIndicadorFoco();
+    }
+
+    function onYouTubeIframeAPIReady() {
+      player = new YT.Player("player", {
+        width: "100%",
+        height: "100%",
+        playerVars: {
+          listType: "playlist",
+          list: PLAYLIST_ID,
+          autoplay: 1,
+          rel: 0
+        },
+        events: {
+          onReady: () => {
+            statusEl.textContent = "Pronto! Digite o número do vídeo.";
+            garantirFocoNaPagina();
+          }
+        }
+      });
+    }
+
+    function irParaNumero(numStr) {
+      const numero = parseInt(numStr, 10);
+      if (!player || isNaN(numero) || numero < 1) return;
+      player.playVideoAt(numero - 1);
+      statusEl.textContent = `Tocando vídeo #${numero}`;
+      garantirFocoNaPagina();
+    }
+
+    // Intercepta clique na camada de proteção para não enviar foco ao iframe
+    guardEl.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      garantirFocoNaPagina();
+    });
+
+    document.getElementById("btnPrev").addEventListener("click", () => {
+      player?.previousVideo();
+      garantirFocoNaPagina();
+    });
+
+    document.getElementById("btnNext").addEventListener("click", () => {
+      player?.nextVideo();
+      garantirFocoNaPagina();
+    });
+
+    document.getElementById("btnPlayPause").addEventListener("click", () => {
+      if (!player) return;
+      const state = player.getPlayerState();
+      if (state === YT.PlayerState.PLAYING) {
+        player.pauseVideo();
+      } else {
+        player.playVideo();
+      }
+      garantirFocoNaPagina();
+    });
+
+    document.getElementById("btnMute").addEventListener("click", () => {
+      if (!player) return;
+      if (player.isMuted()) {
+        player.unMute();
+      } else {
+        player.mute();
+      }
+      garantirFocoNaPagina();
+    });
+
+    document.getElementById("btnToggleGuard").addEventListener("click", (e) => {
+      bloqueioAtivo = !bloqueioAtivo;
+      guardEl.style.display = bloqueioAtivo ? "block" : "none";
+      e.target.textContent = bloqueioAtivo ? "🛡 Bloqueio de clique: ON" : "🔓 Bloqueio de clique: OFF";
+      garantirFocoNaPagina();
+    });
+
+    window.addEventListener("blur", () => {
+      setTimeout(atualizarIndicadorFoco, 10);
+    });
+
+    window.addEventListener("focus", atualizarIndicadorFoco);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key >= "0" && e.key <= "9") {
+        e.preventDefault();
+        bufferNumero += e.key;
+        statusEl.textContent = `Selecionando vídeo: ${bufferNumero}`;
+
+        clearTimeout(timerBuffer);
+        timerBuffer = setTimeout(() => {
+          irParaNumero(bufferNumero);
+          bufferNumero = "";
+        }, 600);
+      } else if (e.key === "Enter" && bufferNumero) {
+        e.preventDefault();
+        clearTimeout(timerBuffer);
+        irParaNumero(bufferNumero);
+        bufferNumero = "";
+      }
+    });
+  </script>
+</body>
+</html>
