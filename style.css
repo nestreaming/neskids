@@ -23,7 +23,12 @@ body {
   color: var(--text);
   font-family: system-ui, -apple-system, sans-serif;
 }
-
+button:focus-visible,
+a.btn-link:focus-visible,
+.toggle-controls-btn:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
 .stage {
   position: relative;
   width: 100vw;
