@@ -1,4 +1,4 @@
-const PLAYLIST_ID = "COLOQUE_AQUI_O_ID_DA_PLAYLIST";
+const PLAYLIST_ID = "PLUsxOK5F7RIA";
 const TEMPO_OCULTAR_MS = 3000;
 
 let player;
