@@ -41,17 +41,16 @@ function alternarControles() {
   garantirFocoNaPagina();
 }
 
-[controlsOverlayEl, btnToggleControls].forEach((el) => {
-  el.addEventListener("mouseenter", () => {
-    mouseSobreControles = true;
-    abrirControles(false);
-  });
-  el.addEventListener("mouseleave", () => {
-    mouseSobreControles = false;
-    if (!document.body.classList.contains("controls-hidden")) {
-      abrirControles(true);
-    }
-  });
+controlsOverlayEl.addEventListener("mouseenter", () => {
+  mouseSobreControles = true;
+  abrirControles(false);
+});
+
+controlsOverlayEl.addEventListener("mouseleave", () => {
+  mouseSobreControles = false;
+  if (!document.body.classList.contains("controls-hidden")) {
+    abrirControles(true);
+  }
 });
 
 btnToggleControls.addEventListener("click", alternarControles);
