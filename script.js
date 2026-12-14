@@ -13,14 +13,33 @@ const guardEl = document.getElementById("focusGuard");
 const btnMute = document.getElementById("btnMute");
 const btnToggleControls = document.getElementById("btnToggleControls");
 const controlsOverlayEl = document.getElementById("controlsOverlay");
+const controlsBarEl = document.getElementById("controlsBar");
 
 const tag = document.createElement("script");
 tag.src = "https://www.youtube.com/iframe_api";
 document.body.appendChild(tag);
 
-function abrirControles(agendarAutoOcultar = true) {
+function getBotoesControles() {
+  return Array.from(
+    controlsBarEl.querySelectorAll("a.btn-link, button")
+  ).filter((el) => el.offsetParent !== null);
+}
+
+function focarPrimeiroBotao() {
+  const botoes = getBotoesControles();
+  if (botoes.length > 0) {
+    botoes[0].focus();
+  }
+}
+
+function abrirControles(agendarAutoOcultar = true, focarBotao = false) {
   document.body.classList.remove("controls-hidden");
   clearTimeout(timerOcultarUI);
+
+  if (focarBotao) {
+    requestAnimationFrame(() => focarPrimeiroBotao());
+  }
+
   if (agendarAutoOcultar && !mouseSobreControles) {
     timerOcultarUI = setTimeout(() => {
       if (!mouseSobreControles) {
@@ -33,12 +52,12 @@ function abrirControles(agendarAutoOcultar = true) {
 function alternarControles() {
   const estaOculto = document.body.classList.contains("controls-hidden");
   if (estaOculto) {
-    abrirControles(true);
+    abrirControles(true, true);
   } else {
     clearTimeout(timerOcultarUI);
     document.body.classList.add("controls-hidden");
+    garantirFocoNaPagina();
   }
-  garantirFocoNaPagina();
 }
 
 controlsOverlayEl.addEventListener("mouseenter", () => {
@@ -60,8 +79,8 @@ function atualizarBotaoSom() {
   btnMute.textContent = player.isMuted() ? "🔇 Som: OFF (Mudo)" : "🔊 Som: ON";
 }
 
-function garantirFocoNaPagina() {
-  if (document.activeElement && typeof document.activeElement.blur === "function") {
+function garantirFocoNaPagina(manterElementoAtivo = false) {
+  if (!manterElementoAtivo && document.activeElement && typeof document.activeElement.blur === "function") {
     document.activeElement.blur();
   }
   window.focus();
@@ -80,7 +99,7 @@ function iniciarAutoplayComFallback() {
       statusDicaEl.textContent = "Iniciado em modo mudo. Digite um número ou ative o som.";
     } else {
       atualizarBotaoSom();
-      statusDicaEl.textContent = "Reproduzindo! Digite o número do vídeo (1, 2, 10...) e aguarde 0,6s ou aperte Enter.";
+      statusDicaEl.textContent = "Reproduzindo! Digite o número do vídeo ou use as setas nos botões.";
     }
     garantirFocoNaPagina();
   }, 800);
@@ -127,13 +146,11 @@ guardEl.addEventListener("mousedown", (e) => {
 
 document.getElementById("btnPrev").addEventListener("click", () => {
   player?.previousVideo();
-  garantirFocoNaPagina();
   abrirControles(true);
 });
 
 document.getElementById("btnNext").addEventListener("click", () => {
   player?.nextVideo();
-  garantirFocoNaPagina();
   abrirControles(true);
 });
 
@@ -145,7 +162,6 @@ document.getElementById("btnPlayPause").addEventListener("click", () => {
   } else {
     player.playVideo();
   }
-  garantirFocoNaPagina();
   abrirControles(true);
 });
 
@@ -157,7 +173,6 @@ btnMute.addEventListener("click", () => {
     player.mute();
   }
   atualizarBotaoSom();
-  garantirFocoNaPagina();
   abrirControles(true);
 });
 
@@ -165,7 +180,6 @@ document.getElementById("btnToggleGuard").addEventListener("click", (e) => {
   bloqueioAtivo = !bloqueioAtivo;
   guardEl.style.display = bloqueioAtivo ? "block" : "none";
   e.target.textContent = bloqueioAtivo ? "🛡 Bloqueio de clique: ON" : "🔓 Bloqueio de clique: OFF";
-  garantirFocoNaPagina();
   abrirControles(true);
 });
 
@@ -178,10 +192,37 @@ window.addEventListener("mousedown", () => {
 });
 
 window.addEventListener("keydown", (e) => {
-  abrirControles(true);
+  const controlesVisiveis = !document.body.classList.contains("controls-hidden");
+  const botoes = getBotoesControles();
+  const indiceAtual = botoes.indexOf(document.activeElement);
+
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+    e.preventDefault();
+    abrirControles(true);
+    const atualizados = getBotoesControles();
+    if (atualizados.length > 0) {
+      const proximo = indiceAtual >= 0 ? (indiceAtual + 1) % atualizados.length : 0;
+      atualizados[proximo].focus();
+    }
+    return;
+  }
+
+  if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+    e.preventDefault();
+    abrirControles(true);
+    const atualizados = getBotoesControles();
+    if (atualizados.length > 0) {
+      const anterior = indiceAtual >= 0
+        ? (indiceAtual - 1 + atualizados.length) % atualizados.length
+        : atualizados.length - 1;
+      atualizados[anterior].focus();
+    }
+    return;
+  }
 
   if (e.key >= "0" && e.key <= "9") {
     e.preventDefault();
+    abrirControles(true);
     bufferNumero += e.key;
     statusDicaEl.textContent = `Selecionando vídeo: ${bufferNumero}`;
 
@@ -190,10 +231,21 @@ window.addEventListener("keydown", (e) => {
       irParaNumero(bufferNumero);
       bufferNumero = "";
     }, 600);
-  } else if (e.key === "Enter" && bufferNumero) {
+    return;
+  }
+
+  if (e.key === "Enter" && bufferNumero) {
     e.preventDefault();
     clearTimeout(timerBuffer);
     irParaNumero(bufferNumero);
     bufferNumero = "";
+    return;
+  }
+
+  if (e.key === "Escape" && controlesVisiveis) {
+    e.preventDefault();
+    clearTimeout(timerOcultarUI);
+    document.body.classList.add("controls-hidden");
+    garantirFocoNaPagina();
   }
 });
