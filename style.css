@@ -58,10 +58,10 @@ body {
   pointer-events: none;
 }
 
-/* Símbolo sempre acessível no canto superior esquerdo */
+/* Botão embaixo que abre os controles personalizados; esconde quando eles aparecem */
 .toggle-controls-btn {
   position: fixed;
-  top: 18px;
+  bottom: 20px;
   left: 18px;
   z-index: 30;
   width: 46px;
@@ -77,7 +77,7 @@ body {
   justify-content: center;
   cursor: pointer;
   opacity: 0.92;
-  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.2s ease;
 }
 
 .toggle-controls-btn:hover {
@@ -85,6 +85,13 @@ body {
   background: var(--surface-hover);
   border-color: var(--accent);
   transform: scale(1.05);
+}
+
+/* Quando os controles personalizados estão visíveis, esconde o botão de abrir */
+body:not(.controls-hidden) .toggle-controls-btn {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
 }
 
 /* Posicionada à esquerda/centro, deixando livre o canto inferior direito */
